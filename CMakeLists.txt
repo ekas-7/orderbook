@@ -11,6 +11,8 @@ endif()
 # OB_SANITIZE: "" (none), "address,undefined" or "thread".
 set(OB_SANITIZE "" CACHE STRING "Sanitizers to enable")
 
+find_package(Threads REQUIRED)
+
 add_library(ob_flags INTERFACE)
 target_compile_options(ob_flags INTERFACE -Wall -Wextra -Wpedantic -Werror)
 target_include_directories(ob_flags INTERFACE ${CMAKE_SOURCE_DIR}/include)
@@ -21,6 +23,9 @@ if(OB_SANITIZE)
     target_compile_options(ob_flags INTERFACE -fno-sanitize-recover=undefined)
   endif()
 endif()
+
+add_library(ob STATIC src/feed.cpp src/replay.cpp)
+target_link_libraries(ob PUBLIC ob_flags Threads::Threads)
 
 enable_testing()
 add_subdirectory(tests)
