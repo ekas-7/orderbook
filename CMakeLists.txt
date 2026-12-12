@@ -27,5 +27,11 @@ endif()
 add_library(ob STATIC src/feed.cpp src/replay.cpp)
 target_link_libraries(ob PUBLIC ob_flags Threads::Threads)
 
+string(TOUPPER "${CMAKE_BUILD_TYPE}" OB_BT)
+string(STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${OB_BT}} -Wall -Wextra -Wpedantic -Werror -std=c++20" OB_FLAGS)
+add_executable(orderbook src/main.cpp src/bench.cpp)
+target_link_libraries(orderbook PRIVATE ob)
+target_compile_definitions(orderbook PRIVATE OB_BUILD_TYPE="${CMAKE_BUILD_TYPE}" OB_BUILD_FLAGS="${OB_FLAGS}")
+
 enable_testing()
 add_subdirectory(tests)
