@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "ob/matching_engine.hpp"
 #include "ob/order_book.hpp"
 
 namespace reference {
@@ -176,5 +177,51 @@ inline std::vector<Row> dump(const ob::OrderBook& b, Side side) {
   b.visit(side, [&](Price p, Ref r, Qty q) { rows.emplace_back(p, r, q); });
   return rows;
 }
+
+}  // namespace reference
+
+namespace reference {
+
+// Reference matching engine: the same rules as ob::MatchingEngine, written
+// directly against reference::Book.
+class Engine {
+ public:
+  explicit Engine(const ob::OrderBook::Config& cfg) : book_(cfg), cfg_(cfg) {}
+  Book& book() { return book_; }
+  const Book& book() const { return book_; }
+
+  ob::SubmitResult submit(const ob::NewOrder& o, std::vector<ob::Trade>& trades) {
+    if (o.id == ~Ref{0}) return {Status::BadRef, 0, 0};
+    if (o.qty == 0) return {Status::BadQty, 0, 0};
+    if (o.type != ob::OrderType::Market &&
+        !(o.price != 0 && o.price % cfg_.tick == 0 && o.price / cfg_.tick < cfg_.max_ticks))
+      return {Status::BadPrice, 0, 0};
+    if (book_.contains(o.id)) return {Status::DuplicateRef, 0, 0};
+    Qty left = o.qty;
+    ob::OrderBook::TopOrder top;
+    const Side maker_side = ob::opposite(o.side);
+    while (left > 0 && book_.front(maker_side, top)) {
+      if (o.type != ob::OrderType::Market) {
+        const bool cross = o.side == Side::Buy ? top.price <= o.price : top.price >= o.price;
+        if (!cross) break;
+      }
+      const Qty q = left < top.qty ? left : top.qty;
+      book_.execute_front(maker_side, q);
+      trades.push_back({o.id, top.ref, top.price, q, o.side});
+      left -= q;
+    }
+    ob::SubmitResult r{Status::Ok, o.qty - left, 0};
+    if (left > 0 && o.type == ob::OrderType::Limit) {
+      r.status = book_.add(o.id, o.side, left, o.price);
+      if (r.status == Status::Ok) r.resting = left;
+    }
+    return r;
+  }
+  Status cancel(Ref id) { return book_.remove(id); }
+
+ private:
+  Book book_;
+  ob::OrderBook::Config cfg_;
+};
 
 }  // namespace reference
