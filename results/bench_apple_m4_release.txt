@@ -1,0 +1,44 @@
+== environment ==
+machine:   Apple M4, 10 logical cpus, 16384 MiB RAM, macOS (no CPU pinning, other processes running)
+compiler:  Apple LLVM 17.0.0 (clang-1700.6.3.2)
+build:     Release, flags: -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror -std=c++20
+workload:  seed=1, 2000000 book messages (8 symbols, <=16384 live orders/symbol), 7 runs
+timer:     std::chrono::steady_clock; call overhead 13.8 ns (mean of 2M back-to-back calls); tick: smallest step 41 ns, median step 42 ns
+           single-operation samples include one timer-call overhead and are quantised to the tick;
+           batch rows are means over 32 operations, NOT per-operation percentiles.
+
+matching flow: 2000000 requests, 1279334 trades in a reference pass
+feed: 63867814 bytes, 2000000 book messages, avg 31.9 bytes/message
+
+== results: min / median / max over 7 runs ==
+book update: throughput (M msgs/s)                                  17.89      33.94      35.77
+book update, single-op timed: p50 (ns)                              41.00      42.00      42.00
+book update, single-op timed: p99 (ns)                             167.00     208.00     250.00
+book update, single-op timed: p99.9 (ns)                           250.00     292.00     375.00
+book update, single-op timed: max (ns)                           10292.00   17666.00   70750.00
+book update, mean of 32-op batches: p50 (ns)                        27.34      28.62      29.97
+book update, mean of 32-op batches: p99 (ns)                        44.28      45.59      48.19
+book update, mean of 32-op batches: p99.9 (ns)                      53.41      56.00      61.19
+book update, mean of 32-op batches: max (ns)                       332.03     641.94     819.00
+matching: throughput (M requests/s)                                 63.32      71.18      71.38
+matching: trades per request                                         0.64       0.64       0.64
+matching, single-op timed: p50 (ns)                                  0.00       0.00       0.00
+matching, single-op timed: p99 (ns)                                 42.00      42.00      42.00
+matching, single-op timed: p99.9 (ns)                              166.00     166.00     167.00
+matching, single-op timed: max (ns)                              10000.00   13583.00   14042.00
+matching, mean of 32-op batches: p50 (ns)                           13.03      14.31      14.31
+matching, mean of 32-op batches: p99 (ns)                           23.44      24.72      24.75
+matching, mean of 32-op batches: p99.9 (ns)                         29.97      29.97      31.25
+matching, mean of 32-op batches: max (ns)                          277.34     399.75     458.31
+end-to-end 1 thread: throughput (M msgs/s)                          26.78      27.56      28.03
+end-to-end 1 thread: throughput (MB/s)                             855.13     880.20     895.17
+end-to-end 1 thread: rejected messages                               0.00       0.00       0.00
+end-to-end 2 threads (SPSC): throughput (M msgs/s)                  24.85      25.17      25.68
+end-to-end 2 threads (SPSC): throughput (MB/s)                     793.52     803.67     820.12
+end-to-end 1 thread, parse+apply single-op timed: p50 (ns)          42.00      42.00      42.00
+end-to-end 1 thread, parse+apply single-op timed: p99 (ns)         167.00     167.00     416.00
+end-to-end 1 thread, parse+apply single-op timed: p99.9 (ns)       250.00     250.00     584.00
+end-to-end 1 thread, parse+apply single-op timed: max (ns)       15250.00   18125.00  996208.00
+
+heap allocations (operator new calls) inside the untimed-per-op throughput loops: 0
+final-state checksum identical across runs and across 1-thread/2-thread replay: yes
