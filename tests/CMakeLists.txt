@@ -5,3 +5,5 @@ function(ob_test name)
 endfunction()
 
 ob_test(test_parser)
+ob_test(test_book)
+ob_test(test_differential_book)
